@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Ķīpsala 3D — 6. Darbs</title>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Widgets/widgets.css" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Mono&display=swap"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#f5f0e8;--panel:#faf7f2;--border:#ddd5c4;
+      --accent:#8b6914;--text:#2c2416;--muted:#8a7d6b;
+      --lod2:#3d6b8a;--bim:#c4622d;--card:#fff9f0;
+    }
+    html,body{width:100%;height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+
+    header{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:13px 22px;background:var(--panel);border-bottom:1px solid var(--border);
+      flex-shrink:0;position:relative;z-index:200;
+    }
+    header h1{font-size:1.15rem;font-weight:600}
+    .legend{display:flex;gap:20px}
+    .legend-item{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
+    .legend-dot{width:12px;height:12px;border-radius:2px}
+    header span.sub{font-family:'Space Mono',monospace;font-size:.78rem;color:var(--muted)}
+
+    .main{display:flex;overflow:hidden;height:calc(100vh - 47px - 27px)}
+    #cesiumContainer{flex:1;height:100%;position:relative}
+
+    .sidebar{width:340px;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+    .sidebar-tabs{display:flex;border-bottom:1px solid var(--border)}
+    .tab{flex:1;padding:13px;text-align:center;font-size:.82rem;font-weight:600;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all .2s;letter-spacing:.05em;text-transform:uppercase}
+    .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+    .tab-content{display:none;flex:1;overflow-y:auto;padding:18px;flex-direction:column;gap:14px}
+    .tab-content.active{display:flex}
+    .section-title{font-size:.72rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+
+    .layer-card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+    .layer-top{display:flex;align-items:center;justify-content:space-between}
+    .layer-info{display:flex;align-items:center;gap:14px}
+    .layer-color{width:4px;height:42px;border-radius:2px}
+    .layer-name{font-size:1rem;font-weight:600}
+    .layer-type{font-family:'Space Mono',monospace;font-size:.72rem;color:var(--muted);margin-top:3px}
+    .toggle{position:relative;width:44px;height:24px}
+    .toggle input{opacity:0;width:0;height:0}
+    .slider-tog{position:absolute;inset:0;background:var(--border);border-radius:24px;cursor:pointer;transition:.3s}
+    .slider-tog::before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:white;border-radius:50%;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+    input:checked+.slider-tog{background:var(--accent)}
+    input:checked+.slider-tog::before{transform:translateX(20px)}
+
+    .opacity-row{display:flex;flex-direction:column;gap:5px}
+    .opacity-label{display:flex;justify-content:space-between;font-family:'Space Mono',monospace;font-size:.7rem;color:var(--muted)}
+    .opacity-label span{color:var(--accent);font-weight:600}
+    input[type=range]{-webkit-appearance:none;width:100%;height:3px;background:var(--border);border-radius:2px;outline:none}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid white;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+
+    .view-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .view-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 0;font-family:'Inter',sans-serif;font-size:.82rem;font-weight:600;cursor:pointer;border-radius:6px;text-align:center;transition:all .15s}
+    .view-btn:hover{border-color:var(--accent);color:var(--accent)}
+    .view-btn.active{background:var(--accent);color:white;border-color:var(--accent)}
+
+    .btn{padding:11px 16px;border-radius:6px;border:none;font-family:'Inter',sans-serif;font-weight:600;font-size:.9rem;cursor:pointer;width:100%;transition:all .2s}
+    .btn-secondary{background:transparent;color:var(--muted);border:1px solid var(--border)}
+    .btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+    .btn-primary{background:var(--accent);color:white}
+    .btn-primary:hover{opacity:.85}
+
+    .hint-box{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:12px 14px;font-size:.78rem;color:var(--muted);line-height:1.6}
+
+    #clickInfo{display:none;position:absolute;bottom:38px;left:12px;z-index:150;background:var(--panel);border:1.5px solid var(--border);border-radius:10px;padding:16px 20px;min-width:260px;box-shadow:0 4px 20px rgba(0,0,0,.14)}
+    .ci-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .ci-title{font-size:1rem;font-weight:600;color:var(--bim)}
+    .ci-close{cursor:pointer;color:var(--muted);font-size:1.4rem;line-height:1}
+    .ci-close:hover{color:var(--text)}
+    .ci-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)}
+    .ci-row:last-child{border-bottom:none}
+    .ci-key{font-family:'Space Mono',monospace;font-size:.72rem;color:var(--muted)}
+    .ci-val{font-family:'Space Mono',monospace;font-size:.85rem;font-weight:600;color:var(--text)}
+
+    #measureTooltip{position:absolute;background:var(--panel);border:1.5px solid var(--accent);border-radius:4px;padding:6px 12px;font-family:'Space Mono',monospace;font-size:.78rem;color:var(--accent);pointer-events:none;display:none;z-index:300;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+
+    #notification{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--accent);border-radius:6px;padding:8px 18px;font-family:'Space Mono',monospace;font-size:.75rem;color:var(--accent);z-index:400;opacity:0;transition:opacity .3s;pointer-events:none;box-shadow:0 2px 12px rgba(0,0,0,.1);white-space:nowrap}
+
+    .status-bar{display:flex;align-items:center;gap:8px;padding:5px 16px;background:var(--panel);border-top:1px solid var(--border);font-family:'Space Mono',monospace;font-size:.6rem;color:var(--muted);flex-shrink:0;z-index:200}
+    .status-dot{width:5px;height:5px;border-radius:50%;background:#5a7a5a;animation:pulse 2s infinite;flex-shrink:0}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+    #coordText{margin-left:auto}
+
+    .cesium-viewer-toolbar{top:8px!important;right:8px!important}
+    .cesium-viewer-bottom{bottom:28px!important}
+    ::-webkit-scrollbar{width:3px}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+  </style>
+</head>
+<body style="display:flex;flex-direction:column;height:100vh">
+
+<header>
+  <h1>Ķīpsala — 3D Digitālais Dvīnis</h1>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--lod2)"></div><span>LOD2 Ēkas</span></div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--bim)"></div><span>BIM Modelis</span></div>
+  </div>
+  <span class="sub">Datorgrafika ģeomātikā · 6. Darbs · 2026</span>
+</header>
+
+<div class="main">
+  <div id="cesiumContainer" style="position:relative">
+    <div id="clickInfo">
+      <div class="ci-header">
+        <span class="ci-title" id="ci-title">Objekts</span>
+        <span class="ci-close" onclick="document.getElementById('clickInfo').style.display='none'">×</span>
+      </div>
+      <div id="ci-rows"></div>
+    </div>
+    <div id="measureTooltip"></div>
+    <div id="notification"></div>
+  </div>
+
+  <div class="sidebar">
+    <div class="sidebar-tabs">
+      <div class="tab active" onclick="switchTab('layers',this)">Slāņi</div>
+      <div class="tab" onclick="switchTab('tools',this)">Rīki</div>
+      <div class="tab" onclick="switchTab('info',this)">Par darbu</div>
+    </div>
+
+    <div id="tab-layers" class="tab-content active">
+      <p class="section-title">Slāņu pārvaldība</p>
+
+      <div class="layer-card">
+        <div class="layer-top">
+          <div class="layer-info">
+            <div class="layer-color" style="background:var(--lod2)"></div>
+            <div>
+              <div class="layer-name">LOD2 Ēkas</div>
+              <div class="layer-type">3D Tiles · Cesium Ion</div>
+            </div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" checked onchange="toggleLayer('lod2',this.checked)">
+            <span class="slider-tog"></span>
+          </label>
+        </div>
+        <div class="opacity-row">
+          <div class="opacity-label">Caurspīdīgums <span id="lod2OpVal">60%</span></div>
+          <input type="range" id="lod2Opacity" min="0" max="100" value="60" oninput="setLod2Opacity(this.value)">
+        </div>
+      </div>
+
+      <div class="layer-card">
+        <div class="layer-top">
+          <div class="layer-info">
+            <div class="layer-color" style="background:var(--bim)"></div>
+            <div>
+              <div class="layer-name">BIM Modelis</div>
+              <div class="layer-type">IFC → 3D Tiles · Cesium Ion</div>
+            </div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" checked onchange="toggleLayer('bim',this.checked)">
+            <span class="slider-tog"></span>
+          </label>
+        </div>
+        <div class="opacity-row">
+          <div class="opacity-label">Caurspīdīgums <span id="bimOpVal">100%</span></div>
+          <input type="range" id="bimOpacity" min="0" max="100" value="100" oninput="setBimOpacity(this.value)">
+        </div>
+      </div>
+
+      <div class="layer-card">
+        <div class="layer-top">
+          <div class="layer-info">
+            <div class="layer-color" style="background:#aaa"></div>
+            <div>
+              <div class="layer-name">OSM Ēkas</div>
+              <div class="layer-type">OpenStreetMap Buildings</div>
+            </div>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" onchange="toggleLayer('osm',this.checked)">
+            <span class="slider-tog"></span>
+          </label>
+        </div>
+      </div>
+
+      <p class="section-title">Navigācija</p>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button class="btn btn-secondary" onclick="flyToKipsala()">↗ Pietuvināt uz Ķīpsalu</button>
+      </div>
+    </div>
+
+    <div id="tab-tools" class="tab-content">
+      <p class="section-title">Mērīšanas rīki</p>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button class="btn btn-primary" id="measureBtn" onclick="toggleMeasure()">📐 Mērīt attālumu</button>
+        <button class="btn btn-secondary" onclick="clearMeasure()">✕ Notīrīt mērījumus</button>
+      </div>
+      <div class="hint-box">Noklikšķiniet divus vai vairākus punktus kartē, lai izmērītu attālumu. Dubultklikšķis — pabeigt mērīšanu.</div>
+
+      <p class="section-title">Pašreizējās koordinātes</p>
+      <div class="hint-box" id="coordBox" style="font-family:'Space Mono',monospace;font-size:.72rem">
+        Pārvietojiet peli pār karti...
+      </div>
+    </div>
+
+    <div id="tab-info" class="tab-content">
+      <p class="section-title">Par projektu</p>
+      <div class="hint-box" style="line-height:1.8">
+        <b>6. Praktiskais darbs</b><br>
+        3D dati un to integrēšana ar BIM<br><br>
+        <b>Dati:</b><br>
+        · LiDAR punktu mākonis (Ķīpsala)<br>
+        · LOD2 ēku modeļi (Bentley Descartes)<br>
+        · BIM modelis (IFC, OpenBuildings)<br><br>
+        <b>Platforma:</b> Cesium Ion + CesiumJS 1.114<br>
+        <b>Koordinātu sistēma:</b> TKS-93 / LKS-92
+      </div>
+      <p class="section-title">Slāņu statuss</p>
+      <div class="hint-box" style="font-family:'Space Mono',monospace;font-size:.72rem;line-height:2">
+        LOD2 Asset ID: 4788655<br>
+        BIM Asset ID: 4788706<br>
+        <span id="loadStatus" style="color:var(--accent)">Ielādē...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div class="status-dot"></div>
+  <span>Cesium Ion · Ķīpsala, Rīga</span>
+  <span id="tileStatus">· Tiles: ielādē...</span>
+  <span id="coordText">—</span>
+</div>
+
+<script>
+Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiIxOWQ5OWE3NS1kMWI4LTRlM2QtYWNkZS0wY2NkNWE1YmYwNzQiLCJpZCI6NDMyMjgwLCJpc3MiOiJodHRwczovL2lvbi5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3Nzg5MTY5OTV9.SVsdDqcWO7m7UrRn_VKzT2zhwSIi4KRgcGrPtHhpbIk';
+const LOD2_ASSET_ID = 4788655;
+const BIM_ASSET_ID  = 4788706;
+
+const viewer = new Cesium.Viewer('cesiumContainer', {
+  animation: true,
+  timeline: true,
+  baseLayerPicker: true,
+  geocoder: true,
+  homeButton: true,
+  sceneModePicker: true,
+  navigationHelpButton: true,
+  fullscreenButton: false,
+  shadows: true,
+  orderIndependentTranslucency: true,
+});
+
+// Pareizā terena ielāde jaunajā CesiumJS API
+(async () => {
+  try {
+    viewer.scene.terrainProvider = await Cesium.CesiumTerrainProvider.fromIonAssetId(1);
+  } catch(e) { console.warn('Terrain:', e); }
+})();
+
+viewer.scene.globe.enableLighting = true;
+
+let lod2Tileset = null, bimTileset = null, osmTileset = null;
+
+async function loadAssets() {
+  try {
+    lod2Tileset = await Cesium.Cesium3DTileset.fromIonAssetId(LOD2_ASSET_ID);
+    viewer.scene.primitives.add(lod2Tileset);
+    lod2Tileset.style = new Cesium.Cesium3DTileStyle({ color: "color('rgba(61,107,138,0.6)')" });
+    notify('LOD2 ēkas ielādētas ✓');
+  } catch(e) {
+    console.error('LOD2:', e);
+    notify('⚠ LOD2 kļūda');
+    document.getElementById('loadStatus').textContent = '⚠ LOD2 ielādes kļūda';
+  }
+  try {
+    bimTileset = await Cesium.Cesium3DTileset.fromIonAssetId(BIM_ASSET_ID);
+    viewer.scene.primitives.add(bimTileset);
+    notify('BIM modelis ielādēts ✓');
+    document.getElementById('loadStatus').textContent = '✓ Visi slāņi ielādēti';
+    document.getElementById('tileStatus').textContent = '· Tiles: 2/2 ielādēti';
+  } catch(e) {
+    console.error('BIM:', e);
+    notify('⚠ BIM kļūda');
+  }
+  flyToKipsala();
+}
+loadAssets();
+
+function flyToKipsala() {
+  viewer.camera.flyTo({
+    destination: Cesium.Cartesian3.fromDegrees(24.0834, 56.9511, 500),
+    orientation: { heading: Cesium.Math.toRadians(-30), pitch: Cesium.Math.toRadians(-35), roll: 0 },
+    duration: 2.5
+  });
+}
+
+function setCamera(heading, pitch) {
+  viewer.camera.flyTo({
+    destination: Cesium.Cartesian3.fromDegrees(24.043, 56.948, 500),
+    orientation: { heading: Cesium.Math.toRadians(heading), pitch: Cesium.Math.toRadians(pitch), roll: 0 },
+    duration: 1.5
+  });
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (el) el.classList.add('active');
+}
+
+function toggleLayer(layer, visible) {
+  if (layer === 'lod2' && lod2Tileset) lod2Tileset.show = visible;
+  if (layer === 'bim'  && bimTileset)  bimTileset.show  = visible;
+  if (layer === 'osm') {
+    if (visible) loadOSM().then(() => { if (osmTileset) osmTileset.show = true; });
+    else if (osmTileset) osmTileset.show = false;
+  }
+}
+
+async function loadOSM() {
+  if (osmTileset) return;
+  try {
+    osmTileset = await Cesium.createOsmBuildingsAsync();
+    viewer.scene.primitives.add(osmTileset);
+  } catch(e) { console.warn('OSM:', e); }
+}
+
+function setLod2Opacity(val) {
+  document.getElementById('lod2OpVal').textContent = val + '%';
+  if (!lod2Tileset) return;
+  lod2Tileset.style = new Cesium.Cesium3DTileStyle({ color: `color('rgba(61,107,138,${(val/100).toFixed(2)})')` });
+}
+
+function setBimOpacity(val) {
+  document.getElementById('bimOpVal').textContent = val + '%';
+  if (!bimTileset) return;
+  bimTileset.style = new Cesium.Cesium3DTileStyle({ color: `color('rgba(196,98,45,${(val/100).toFixed(2)})')` });
+}
+
+function setShadingMode(mode, btn) {
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const lv = (parseInt(document.getElementById('lod2Opacity').value) / 100).toFixed(2);
+  if (mode === 'realistic') {
+    if (lod2Tileset) lod2Tileset.style = new Cesium.Cesium3DTileStyle({ color: `color('rgba(61,107,138,${lv})')` });
+    if (bimTileset)  bimTileset.style  = new Cesium.Cesium3DTileStyle({ color: "color('rgba(196,98,45,1)')" });
+  } else if (mode === 'wireframe') {
+    if (lod2Tileset) lod2Tileset.style = new Cesium.Cesium3DTileStyle({ color: "color('rgba(61,107,138,0.12)')" });
+    if (bimTileset)  bimTileset.style  = new Cesium.Cesium3DTileStyle({ color: "color('rgba(196,98,45,1)')" });
+    notify('LOD2 caurspīdīga — BIM pilnā krāsā');
+  } else if (mode === 'night') {
+    viewer.clock.currentTime = Cesium.JulianDate.fromIso8601('2024-01-15T21:00:00Z');
+    if (lod2Tileset) lod2Tileset.style = new Cesium.Cesium3DTileStyle({ color: "color('rgba(255,200,80,0.75)')" });
+    if (bimTileset)  bimTileset.style  = new Cesium.Cesium3DTileStyle({ color: "color('rgba(255,140,60,0.95)')" });
+    notify('Nakts režīms');
+  } else if (mode === 'xray') {
+    if (lod2Tileset) lod2Tileset.style = new Cesium.Cesium3DTileStyle({ color: "color('rgba(61,107,138,0.08)')" });
+    if (bimTileset)  bimTileset.style  = new Cesium.Cesium3DTileStyle({ color: "color('rgba(196,98,45,1)')" });
+    notify('X-Ray: LOD2 gandrīz neredzama, BIM pilnā krāsā');
+  }
+}
+
+// Klikšķa info
+const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+handler.setInputAction(click => {
+  if (measuringMode) return;
+  const picked = viewer.scene.pick(click.position);
+  if (!Cesium.defined(picked)) { document.getElementById('clickInfo').style.display='none'; return; }
+  const keys = ['name','Name','type','height','area','id','building:levels','function','uso'];
+  let html = '';
+  keys.forEach(k => {
+    try { const v = picked.getProperty && picked.getProperty(k); if (v != null) html += `<div class="ci-row"><span class="ci-key">${k}</span><span class="ci-val">${v}</span></div>`; } catch(e){}
+  });
+  if (html) { document.getElementById('ci-rows').innerHTML = html; document.getElementById('clickInfo').style.display='block'; }
+}, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+// Koordinātes
+handler.setInputAction(mv => {
+  const cart = viewer.camera.pickEllipsoid(mv.endPosition);
+  if (cart) {
+    const c = Cesium.Cartographic.fromCartesian(cart);
+    const t = `lon ${Cesium.Math.toDegrees(c.longitude).toFixed(5)}  lat ${Cesium.Math.toDegrees(c.latitude).toFixed(5)}  alt ${c.height.toFixed(0)}m`;
+    document.getElementById('coordText').textContent = t;
+    document.getElementById('coordBox').textContent = t;
+  }
+  if (measuringMode && measurePoints.length > 0) {
+    const ray = viewer.camera.getPickRay(mv.endPosition);
+    const pos = viewer.scene.globe.pick(ray, viewer.scene);
+    if (pos) {
+      const d = Cesium.Cartesian3.distance(measurePoints[measurePoints.length-1], pos);
+      const tt = document.getElementById('measureTooltip');
+      tt.style.display='block'; tt.style.left=(mv.endPosition.x+14)+'px'; tt.style.top=(mv.endPosition.y-10)+'px';
+      tt.textContent='→ '+d.toFixed(1)+' m';
+    }
+  }
+}, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+
+// Mērīšana
+let measuringMode=false, measurePoints=[], measureEntities=[];
+
+function toggleMeasure() {
+  measuringMode = !measuringMode;
+  const btn = document.getElementById('measureBtn');
+  if (measuringMode) {
+    btn.textContent='⏹ Pārtraukt mērīšanu'; btn.style.background='var(--bim)';
+    notify('Klikšķini punktus. Dubultklikšķis — beigt.');
+    viewer.scene.canvas.style.cursor='crosshair';
+  } else {
+    btn.textContent='📐 Mērīt attālumu'; btn.style.background='';
+    document.getElementById('measureTooltip').style.display='none';
+    viewer.scene.canvas.style.cursor='default';
+  }
+}
+
+function clearMeasure() {
+  measuringMode=false;
+  document.getElementById('measureBtn').textContent='📐 Mērīt attālumu';
+  document.getElementById('measureBtn').style.background='';
+  document.getElementById('measureTooltip').style.display='none';
+  viewer.scene.canvas.style.cursor='default';
+  measureEntities.forEach(e=>viewer.entities.remove(e));
+  measureEntities=[]; measurePoints=[];
+}
+
+handler.setInputAction(click => {
+  if (!measuringMode) return;
+  const ray = viewer.camera.getPickRay(click.position);
+  const pos = viewer.scene.globe.pick(ray, viewer.scene);
+  if (!pos) return;
+  measurePoints.push(pos);
+  measureEntities.push(viewer.entities.add({ position:pos, point:{ pixelSize:9, color:Cesium.Color.fromCssColorString('#8b6914'), outlineColor:Cesium.Color.WHITE, outlineWidth:2 } }));
+  if (measurePoints.length >= 2) {
+    const p1=measurePoints[measurePoints.length-2], p2=measurePoints[measurePoints.length-1];
+    const dist=Cesium.Cartesian3.distance(p1,p2);
+    const mid=Cesium.Cartesian3.midpoint(p1,p2,new Cesium.Cartesian3());
+    measureEntities.push(viewer.entities.add({ polyline:{ positions:[p1,p2], width:2, material:Cesium.Color.fromCssColorString('#8b6914') } }));
+    measureEntities.push(viewer.entities.add({ position:mid, label:{ text:dist.toFixed(1)+' m', font:'13px Space Mono, monospace', fillColor:Cesium.Color.fromCssColorString('#8b6914'), outlineColor:Cesium.Color.WHITE, outlineWidth:3, style:Cesium.LabelStyle.FILL_AND_OUTLINE, verticalOrigin:Cesium.VerticalOrigin.BOTTOM, pixelOffset:new Cesium.Cartesian2(0,-10) } }));
+    notify('Attālums: '+dist.toFixed(1)+' m');
+  }
+}, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+handler.setInputAction(() => { if (measuringMode) toggleMeasure(); }, Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+
+function notify(msg) {
+  const n=document.getElementById('notification');
+  n.textContent=msg; n.style.opacity='1';
+  clearTimeout(n._t); n._t=setTimeout(()=>n.style.opacity='0', 3000);
+}
+</script>
+</body>
+</html>
